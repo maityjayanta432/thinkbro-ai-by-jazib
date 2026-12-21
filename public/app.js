@@ -10,7 +10,7 @@ import { buildApp, buildGame, buildVideo, playVideo, recordVideo, setupVoice } f
 import { quickHelp } from './quick-help.js?v=20261217-quick1';
 import { cloudGenerate, cloudSignedIn } from './cloud-ai.js?v=20261220-cloud2';
 import { searchWikipedia, shortWikipediaAnswer } from './research.js?v=20261220-research2';
-import { parseCommand, openCommand } from './commands.js?v=20261221-command1';
+import { parseCommand, openCommand, getCommandQuota, recordCommandUse } from './commands.js?v=20261221-command2';
 const $ = (selector) => document.querySelector(selector);
 const elements = {
   chat: $('#chat'), messages: $('#messages'), welcome: $('#welcome'), prompt: $('#prompt'),
@@ -171,17 +171,28 @@ function render() {
 }
 function approveCommand(command) {
   return new Promise(resolve => {
+    const initialQuota = getCommandQuota();
+    if (initialQuota.remaining === 0) {
+      resolve({ allowed: false, opened: false, limited: true, storageUnavailable: !initialQuota.available });
+      return;
+    }
     const dialog = $('#command-approval');
     const allow = $('#command-allow');
     const cancel = $('#command-cancel');
     $('#command-target').textContent = `${command.label} · ${command.url}`;
-    const finish = (allowed, opened = false) => {
+    $('#command-quota').textContent = `${initialQuota.remaining} of ${initialQuota.limit} browser actions left today on this device.`;
+    const finish = (allowed, opened = false, limited = false) => {
       allow.onclick = null; cancel.onclick = null; dialog.removeEventListener('cancel', onCancel);
       if (dialog.open) dialog.close();
-      resolve({ allowed, opened });
+      resolve({ allowed, opened, limited });
     };
     const onCancel = event => { event.preventDefault(); finish(false); };
-    allow.onclick = () => finish(true, openCommand(command));
+    allow.onclick = () => {
+      if (getCommandQuota().remaining === 0) return finish(false, false, true);
+      const opened = openCommand(command);
+      if (opened) recordCommandUse();
+      finish(true, opened);
+    };
     cancel.onclick = () => finish(false);
     dialog.addEventListener('cancel', onCancel);
     dialog.showModal();
@@ -194,7 +205,7 @@ function appendCommandButton(body, command) {
   button.textContent = `Open ${command.label} ↗`;
   button.addEventListener('click', async () => {
     const result = await approveCommand(command);
-    elements.hint.textContent = !result.allowed ? 'Command cancelled.' : result.opened ? `${command.label} opened in a new tab.` : `Your browser blocked the new tab. Allow popups for ThinkBro, then try again.`;
+    elements.hint.textContent = result.limited ? 'Today’s 3 browser actions are used, or device storage is unavailable.' : !result.allowed ? 'Command cancelled.' : result.opened ? `${command.label} opened in a new tab. ${getCommandQuota().remaining} left today.` : `Your browser blocked the new tab. Allow popups for ThinkBro, then try again.`;
   });
   body.parentElement.append(button);
 }
@@ -433,7 +444,7 @@ async function send(message) {
       const command = commandCandidate || { kind: 'unknown', message: 'Try “open Amazon”, “open Flipkart”, “open Maps”, or “open Maps for Kolkata”.' };
       if (command.kind === 'site') {
         const result = await approveCommand(command);
-        answer = !result.allowed ? `Cancelled opening ${command.label}. Nothing was opened.` : result.opened ? `Opened ${command.label} in a new tab.${command.requestedBrowser ? ` This website cannot choose ${command.requestedBrowser}; your current browser handles the link.` : ''}` : `Your browser blocked the new tab. Use the Open ${command.label} button below and allow popups for ThinkBro if needed.`;
+        answer = result.limited ? result.storageUnavailable ? 'Browser actions need device storage to track the daily limit. Enable site storage, then try again.' : 'You have used 3 browser actions today on this device. Try again tomorrow.' : !result.allowed ? `Cancelled opening ${command.label}. Nothing was opened.` : result.opened ? `Opened ${command.label} in a new tab. ${getCommandQuota().remaining} browser actions left today.${command.requestedBrowser ? ` This website cannot choose ${command.requestedBrowser}; your current browser handles the link.` : ''}` : `Your browser blocked the new tab. Use the Open ${command.label} button below and allow popups for ThinkBro if needed.`;
         appendCommandButton(responseBody, command);
       } else answer = command.message;
       lastGenerationSource = 'command';
@@ -585,11 +596,11 @@ document.querySelectorAll('.mode').forEach(button => button.addEventListener('cl
   const view = ['app','game','video'].includes(mode) ? 'build' : ['xpro','research','decode','file','security','hacking','commands'].includes(mode) ? 'explore' : 'ask';
   document.querySelectorAll('.view-tab').forEach(item => item.setAttribute('aria-selected', String(item.dataset.view === view)));
   closeSidebar();
-  const labels = { chat: 'Quick, cloud, and local AI chat', code: 'Cloud or local code writer', security: 'Defensive security help', hacking: 'Authorized security lab', app: 'App maker with cloud or local AI', game: 'Playable game maker', video: 'Prompt animation studio', research: 'Wikipedia-backed research', decode: 'Decoding partner', xpro: 'Advanced planning workspace', file: 'Downloadable document creator', commands: 'Open trusted sites with a command' };
+  const labels = { chat: 'Quick, cloud, and local AI chat', code: 'Cloud or local code writer', security: 'Defensive security help', hacking: 'Authorized security lab', app: 'App maker with cloud or local AI', game: 'Playable game maker', video: 'Prompt animation studio', research: 'Wikipedia-backed research', decode: 'Decoding partner', xpro: 'Advanced planning workspace', file: 'Downloadable document creator', commands: 'Open or search trusted sites with approval' };
   elements.modeDescription.textContent = labels[mode];
-  const placeholders = { chat: 'Ask ThinkBro…', code: 'Ask for code or debugging help…', security: 'Ask a defensive security question…', hacking: 'Ask about a CTF or authorized test…', app: 'Describe a small web app to build…', game: 'Describe a 2D browser game to make…', video: 'Describe an animated video to create…', research: 'Ask a research question…', decode: 'Paste text or a code to decode…', xpro: 'Describe your project goal…', file: 'Describe a document to create…', commands: 'Try “open Amazon” or “open Maps for Kolkata”…' };
+  const placeholders = { chat: 'Ask ThinkBro…', code: 'Ask for code or debugging help…', security: 'Ask a defensive security question…', hacking: 'Ask about a CTF or authorized test…', app: 'Describe a small web app to build…', game: 'Describe a 2D browser game to make…', video: 'Describe an animated video to create…', research: 'Ask a research question…', decode: 'Paste text or a code to decode…', xpro: 'Describe your project goal…', file: 'Describe a document to create…', commands: 'Try “search YouTube for space videos”…' };
   elements.prompt.placeholder = placeholders[mode];
-  if (mode === 'commands') elements.hint.textContent = 'Commands open only listed sites. ThinkBro asks before each new tab.';
+  if (mode === 'commands') elements.hint.textContent = `Commands open only listed sites with approval. ${getCommandQuota().remaining} of 3 left today on this device.`;
   elements.toolPanel.classList.toggle('hidden', !['app','game','video','file','xpro'].includes(mode));
   elements.toolTitle.textContent = mode === 'video' ? 'Video Studio' : mode === 'game' ? 'Game Maker' : mode === 'file' ? 'File Creator' : mode === 'xpro' ? 'X Pro · Local work sheet' : 'App Maker';
   elements.toolHelp.textContent = mode === 'video' ? 'Describe a short animated clip. ThinkBro plans scenes locally and records browser-rendered motion graphics as WebM. This is not photorealistic video generation.' : mode === 'game' ? 'Describe a small 2D game. Play it here, switch to the phone preview, and download a standalone HTML file.' : mode === 'file' ? 'Describe a document. ThinkBro drafts it with your selected answer route and lets you download a Markdown file.' : mode === 'xpro' ? 'How it works: Auto answers simple questions with built-in Quick Help, then uses a free cloud model through Puter when available. Puter may ask you to sign in and has quotas. You can instead download Qwen to run on this device; Research may contact Wikipedia.' : 'Describe a small website or tool. ThinkBro generates one HTML file that you can preview and download.';
