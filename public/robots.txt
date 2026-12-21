@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://thinkbro-ai-by-jazib.hatchable.site/sitemap.xml
