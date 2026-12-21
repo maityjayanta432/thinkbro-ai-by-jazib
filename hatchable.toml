@@ -1,0 +1,8 @@
+name = "ThinkBro Core"
+tagline = "Ask, build, and explore with AI"
+description = "ThinkBro by Jazib is an AI workspace with Quick Help, optional free cloud AI, local Qwen, code, app making, voice dictation, and animated video creation."
+
+[auth]
+enabled = true
+providers = ["email", "google"]
+signup = "open"

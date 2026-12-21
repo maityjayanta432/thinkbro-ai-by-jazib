@@ -1,0 +1,5 @@
+public/models/qwen-coder-bundled/
+node_modules/
+.env
+.env.*
+*.log
