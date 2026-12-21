@@ -39,6 +39,8 @@ GitHub stores source and can run temporary Actions jobs. GitHub-hosted runner ma
 
 The optional [ThinkBro Cursor companion](extension/README.md) uses temporary active-tab permission and an explicit one-time approval for each visible scroll, highlight, or simple navigation action. It is source code for local installation; the website cannot install it silently or control arbitrary browser tabs.
 
+The [multi-tenant FastAPI backend](backend/README.md) provides isolated user bots, JWT login, PostgreSQL message history, and a server-side OpenAI-compatible model client. Its Docker Compose setup can run a small Qwen model through Ollama on the same server. The hosted website needs a separately deployed API and sign-in UI before it uses these routes.
+
 The downloaded HAxBRO public repository has hosted `/api/kai/*` routes. Its `api/kai/chat.js` returns an empty `answer` plus routing and search evidence, explicitly requiring browser neural inference for the final text. `kai51/server-core.js` supplies deterministic routing and a few canned answers; `kai51/qwen-chat.js` loads Qwen3 locally for open-ended responses. This source cannot establish what a different or newer private live deployment does. REA statically parsed all nine JavaScript files in the downloaded `kai51` folder; static analysis did not execute the app. ThinkBro has its own implementation and does not contain HAxBRO's private endpoints or copy its application code.
 
 The first model download is large and needs a capable browser and sufficient memory. The smaller CPU backup has lower answer quality than the main Qwen model. Test inference, voice input, App Maker, and Video Studio on intended visitor devices after deployment.

@@ -2,4 +2,8 @@ public/models/qwen-coder-bundled/
 node_modules/
 .env
 .env.*
+!**/.env.example
 *.log
+backend/.venv/
+__pycache__/
+.pytest_cache/
