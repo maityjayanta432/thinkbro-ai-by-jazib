@@ -19,4 +19,4 @@ The PostgreSQL container runs `migrations/001_initial.sql` on its first empty da
 
 Use HTTPS in deployment, provide managed PostgreSQL or a durable database volume, set `ALLOWED_ORIGINS` to the ThinkBro website origin, and keep the model server reachable only from the API. A GitHub repository and its Actions jobs are not a continuously running host. This backend needs a persistent machine or app hosting service. The current Hatchable website does not call this backend until the API is deployed and a frontend sign-in flow is connected.
 
-Run isolation tests with `python -m pytest backend/tests` after installing `pytest` in the backend environment. The tests use an in-memory SQLite database to check API ownership rules; deployment uses PostgreSQL.
+Run isolation tests with `python -m pytest backend/tests` after installing `pytest` in the backend environment. The default tests use an in-memory SQLite database. To also test the real migration and ownership rules against PostgreSQL, set `TEST_POSTGRES_URL` to a disposable database connection string; the test creates and removes its own schema. GitHub Actions runs this PostgreSQL test automatically.
